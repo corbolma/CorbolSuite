@@ -1,4 +1,5 @@
-// CorbolSuite: una finestra con tutte le app Corbol. Fase 1: trova quelle installate e le apre.
+// CorbolSuite: una finestra con tutte le app Corbol. Trova quelle installate e le apre; installa, aggiorna e rimuove (MainForm.Store.cs).
+//   CorbolSuite.exe /install CorbolPad,CorbolImg   -> si apre e installa quelle app (lo usa l'installer)
 // C# 5 (csc di .NET Framework 4): niente interpolazione di stringhe né operatori ?. .
 using System;
 using System.Collections.Generic;
@@ -23,7 +24,7 @@ namespace CorbolSuite
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SetCurrentProcessExplicitAppUserModelID(string id);
 
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
             // Una sola finestra: il secondo avvio porta davanti la prima ed esce
             bool first;
@@ -41,7 +42,9 @@ namespace CorbolSuite
                 Application.SetCompatibleTextRenderingDefault(false);
                 L.LoadFromSettings();
                 Link.Tr = L.T;
-                var f = new MainForm(AppFinder.Scan, Theme.WindowsIsDark());
+                var f = new MainForm(AppFinder.Scan, Theme.WindowsIsDark()) { Online = true };
+                int at = Array.FindIndex(args, a => a.Equals("/install", StringComparison.OrdinalIgnoreCase));
+                if (at >= 0 && at + 1 < args.Length) f.InstallAtStart = args[at + 1].Split(',');
                 var h = f.Handle;
                 ThreadPool.RegisterWaitForSingleObject(show, delegate
                 {
@@ -52,7 +55,7 @@ namespace CorbolSuite
         }
     }
 
-    sealed class MainForm : Form
+    sealed partial class MainForm : Form
     {
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int value, int size);
 
@@ -64,7 +67,7 @@ namespace CorbolSuite
         readonly VScrollBar bar = new VScrollBar { Visible = false, TabStop = false };   // quella automatica del Panel fa comparire anche l'orizzontale
         readonly Panel head = new Panel { Dock = DockStyle.Top };
         readonly Label title = new Label { AutoSize = true, UseMnemonic = false };
-        readonly Label sub = new Label { AutoSize = true, UseMnemonic = false };
+        readonly Label sub = new Label { AutoEllipsis = true, UseMnemonic = false };
         readonly Label other = new Label { AutoSize = true, UseMnemonic = false };
         readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 2000 };
         readonly ToolTip tips = new ToolTip();
@@ -92,9 +95,15 @@ namespace CorbolSuite
             title.Location = new Point(S(20), S(14));
             sub.Location = new Point(S(23), S(52));
             head.Height = S(84);
+            sub.Height = S(20);
+            main.Padding = new Padding(S(6), S(2), S(6), S(2));
+            main.Top = S(16);
+            main.Click += delegate { MainClicked(); };
+            head.Resize += delegate { sub.Width = head.ClientSize.Width - sub.Left - S(20); };
+            head.Controls.Add(main);
             head.Controls.Add(title);
             head.Controls.Add(sub);
-            other.Text = L.T("Altre app Corbol", "Other Corbol apps");
+            other.Text = L.T("Da installare", "Available to install");
             other.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
             Controls.Add(grid);
             Controls.Add(head);
@@ -158,6 +167,7 @@ namespace CorbolSuite
                 t.TabIndex = i;
                 t.SetTheme(theme);
                 t.Open += delegate { OpenApp(t); };
+                t.Act += delegate { Enqueue(t.App.Name); };
                 t.GotFocus += delegate { Reveal(t); };
                 if (t.App.Installed) t.ContextMenuStrip = MenuFor(t);
                 tips.SetToolTip(t, t.App.Installed ? t.App.Exe : L.T("Non installata su questo PC", "Not installed on this PC"));
@@ -167,7 +177,7 @@ namespace CorbolSuite
             grid.Controls.Add(other);
             grid.Controls.Add(bar);
             grid.ResumeLayout();
-            ShowCount();
+            RefreshStore();
             Arrange();
             var again = tiles.FirstOrDefault(t => t.App.Installed && (focused == null || t.App.Name == focused));
             if (again != null) ActiveControl = again;
@@ -181,6 +191,10 @@ namespace CorbolSuite
             sub.Text = n == 0 ? L.T("Nessuna app Corbol installata su questo PC", "No Corbol app installed on this PC")
                 : n == 1 ? L.T("1 app installata", "1 app installed")
                 : L.F("{0} app installate", "{0} apps installed", n);
+            int up = Updates().Count;
+            if (up > 0) sub.Text += "  ·  " + (up == 1 ? L.T("1 aggiornamento", "1 update") : L.F("{0} aggiornamenti", "{0} updates", up));
+            else if (AppFinder.Managed.All(latest.ContainsKey)) sub.Text += "  ·  " + L.T("tutto aggiornato", "everything up to date");
+            tips.SetToolTip(sub, null);
         }
 
         ContextMenuStrip MenuFor(Tile t)
@@ -193,6 +207,7 @@ namespace CorbolSuite
             {
                 try { Process.Start("explorer.exe", "/select,\"" + t.App.Exe + "\"").Dispose(); } catch (Exception ex) { ShowError(ex.Message); }
             };
+            AddStoreItems(m, t);
             t.Disposed += delegate { m.Dispose(); };
             return m;
         }
@@ -222,6 +237,7 @@ namespace CorbolSuite
             errorShown = true;
             sub.ForeColor = theme.Error;
             sub.Text = msg;
+            tips.SetToolTip(sub, msg);
         }
 
         // Quali app sono aperte: l'elenco dei processi si legge fuori dal thread della finestra
@@ -282,7 +298,7 @@ namespace CorbolSuite
         {
             int m = S(20), gap = S(12), th = S(92), y = -scrolled;
             int w = Math.Max(S(200), grid.ClientSize.Width - barWidth - 2 * m);
-            columns = Math.Max(1, (w + gap) / (S(250) + gap));
+            columns = Math.Max(1, (w + gap) / (S(270) + gap));
             int tw = (w - gap * (columns - 1)) / columns;
             grid.SuspendLayout();
             foreach (bool on in new[] { true, false })
@@ -319,7 +335,7 @@ namespace CorbolSuite
             ScrollTo(bar.Value - e.Delta * S(80) / 120);
         }
 
-        protected override void OnLoad(EventArgs e) { base.OnLoad(e); Arrange(); }
+        protected override void OnLoad(EventArgs e) { base.OnLoad(e); Arrange(); RefreshStore(); }
 
         // Frecce: si spostano tra i riquadri delle app installate
         protected override bool ProcessCmdKey(ref Message msg, Keys k)
@@ -333,7 +349,7 @@ namespace CorbolSuite
                 if (j >= 0 && j < inst.Count) { inst[j].Focus(); }
                 return true;
             }
-            if (k == Keys.F5) { Reload(); CheckRunning(); return true; }
+            if (k == Keys.F5) { errorShown = false; Reload(); CheckRunning(); CheckStore(); return true; }
             return base.ProcessCmdKey(ref msg, k);
         }
 
@@ -352,7 +368,11 @@ namespace CorbolSuite
         void ApplyTheme()
         {
             BackColor = head.BackColor = grid.BackColor = theme.Back;
-            title.ForeColor = theme.Text;
+            title.ForeColor = main.ForeColor = theme.Text;
+            main.BackColor = theme.Card;
+            main.FlatAppearance.BorderColor = theme.Border;
+            main.FlatAppearance.MouseOverBackColor = theme.CardHover;
+            main.FlatAppearance.MouseDownBackColor = theme.CardPressed;
             other.ForeColor = theme.Dim;
             sub.ForeColor = errorShown ? theme.Error : theme.Dim;
             foreach (var t in tiles) t.SetTheme(theme);

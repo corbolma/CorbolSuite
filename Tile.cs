@@ -45,9 +45,11 @@ namespace CorbolSuite
         Theme theme;
         readonly float scale;
         readonly Bitmap icon;
+        readonly Button act = new Button { FlatStyle = FlatStyle.Flat, Visible = false, UseMnemonic = false, Cursor = Cursors.Hand };
+        string newVersion, busy;
         bool hover, pressed, running;
 
-        public event EventHandler Open;
+        public event EventHandler Open, Act; // Act: il pulsante Installa o Aggiorna
 
         public Tile(AppInfo app, Theme theme, float scale)
         {
@@ -57,6 +59,9 @@ namespace CorbolSuite
             TabStop = app.Installed;
             Cursor = app.Installed ? Cursors.Hand : Cursors.Default;
             if (app.Installed) icon = AppFinder.IconOf(app.Exe, S(48));
+            act.FlatAppearance.BorderSize = 0;
+            act.Click += delegate { if (Act != null) Act(this, EventArgs.Empty); };
+            Controls.Add(act);
             AccessibleRole = AccessibleRole.PushButton;
             Describe();
         }
@@ -69,12 +74,46 @@ namespace CorbolSuite
             set { if (running == value) return; running = value; Describe(); Invalidate(); }
         }
 
-        public void SetTheme(Theme t) { theme = t; BackColor = t.Back; Invalidate(); }
+        public void SetTheme(Theme t)
+        {
+            theme = t;
+            BackColor = t.Back;
+            act.BackColor = t.Accent;
+            act.ForeColor = t.Dark ? t.Back : Color.White;
+            Invalidate();
+        }
+
+        // action: scritta del pulsante (null = niente pulsante); version: la versione nuova; doing: lavoro in corso
+        public void SetStore(string action, string version, string doing)
+        {
+            if (act.Visible && action == null && act.Focused && App.Installed) Focus();
+            act.Text = action ?? "";
+            act.AccessibleName = action == null ? "" : action + " " + App.Name;
+            actShown = action != null;
+            act.Visible = actShown;
+            newVersion = version;
+            busy = doing;
+            Place();
+            Describe();
+            Invalidate();
+        }
+
+        bool actShown; // act.Visible è falso finché la finestra non è mostrata
+
+        void Place()
+        {
+            int w = TextRenderer.MeasureText(act.Text, Font).Width + S(14), h = S(25);
+            act.SetBounds(Width - S(12) - w, Height - S(11) - h, w, h);
+        }
+
+        protected override void OnResize(EventArgs e) { base.OnResize(e); if (act != null) Place(); }
 
         string Status()
         {
+            if (busy != null) return busy;
             if (!App.Installed) return L.T("Non installata", "Not installed");
             string v = App.Version.Length > 0 ? App.Version : "";
+            if (newVersion != null) return v + " → " + newVersion;
             if (!running) return v;
             return (v.Length > 0 ? v + "  ·  " : "") + L.T("aperta", "running");
         }
@@ -161,13 +200,14 @@ namespace CorbolSuite
                 TextRenderer.DrawText(g, App.Name, title, new Rectangle(x, top, w, h1), on ? theme.Text : theme.Dim, tf);
                 TextRenderer.DrawText(g, App.About, Font, new Rectangle(x, top + h1, w, h2), theme.Dim, tf);
                 int sx = x;
-                if (on && running)
+                if (on && running && busy == null)
                 {
                     int d = S(8);
                     using (var br = new SolidBrush(theme.Running)) g.FillEllipse(br, x, top + h1 + h2 + (h2 - d) / 2, d, d);
                     sx += d + S(6);
                 }
-                TextRenderer.DrawText(g, Status(), Font, new Rectangle(sx, top + h1 + h2, w - (sx - x), h2), running ? theme.Running : theme.Dim, tf);
+                TextRenderer.DrawText(g, Status(), Font, new Rectangle(sx, top + h1 + h2, (actShown ? act.Left - S(6) : x + w) - sx, h2),
+                    busy != null || newVersion != null ? theme.Accent : running ? theme.Running : theme.Dim, tf);
             }
         }
 

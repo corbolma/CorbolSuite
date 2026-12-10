@@ -23,6 +23,7 @@ namespace CorbolSuite
         [STAThread]
         static int Main(string[] args)
         {
+            Application.EnableVisualStyles(); // prima di qualunque finestra
             L.Set("it");
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException); // un errore nella finestra fa fallire i controlli
             string tmp = Path.Combine(Path.GetTempPath(), "corbolsuite-test-" + Guid.NewGuid().ToString("N"));
@@ -33,7 +34,8 @@ namespace CorbolSuite
                 AppFinder.ProgramsDir = Path.Combine(tmp, "Programs");
                 AppFinder.RegisteredDir = n => null;
                 Check("nessuna app: tutte non installate", AppFinder.Scan().All(a => !a.Installed));
-                Check("ci sono tutte le app della tabella", AppFinder.Scan().Count == Corbol.Link.Apps.Length);
+                Check("si propongono solo le app pubblicate", AppFinder.Scan().Select(a => a.Name).SequenceEqual(AppFinder.Managed));
+                Check("le app pubblicate sono nella tabella", AppFinder.Managed.All(n => Corbol.Link.Find(n) != null));
 
                 string pad = Put(Path.Combine(tmp, "Programs", "CorbolPad"), "CorbolPad.exe");
                 Check("trovata nella cartella standard", AppFinder.FindExe("CorbolPad") == pad);
@@ -64,12 +66,18 @@ namespace CorbolSuite
             Check("questo processo risulta aperto", AppFinder.RunningNames().Contains(System.Diagnostics.Process.GetCurrentProcess().ProcessName.ToLowerInvariant()));
 
             Activation();
+            Buttons();
+            StoreTests(args.Contains("/rete"));
 
-            if (args.Length > 0)
+            if (args.Length > 0 && args[0] != "/rete")
             {
-                Application.EnableVisualStyles();
                 Shot(args[0], "chiaro.png", false, 900, 560);
                 Shot(args[0], "scuro.png", true, 900, 560);
+                fake = true;
+                Shot(args[0], "aggiornamenti.png", true, 900, 560);
+                Shot(args[0], "aggiornamenti-chiaro.png", false, 620, 560);
+                fake = false;
+                SetupShot(args[0]);
                 Shot(args[0], "stretta.png", true, 360, 480);
                 for (int w = 330; w < 1000; w += 67) Shot(args[0], "prova.png", true, w, 420);
             }
@@ -109,6 +117,144 @@ namespace CorbolSuite
             return c.Controls.Cast<Control>().SelectMany(x => new[] { x }.Concat(All(x)));
         }
 
+        static string Throws(Action a)
+        {
+            try { a(); return null; }
+            catch (Exception ex) { return ex.Message; }
+        }
+
+        static string Sha(byte[] b)
+        {
+            using (var h = System.Security.Cryptography.SHA256.Create()) return BitConverter.ToString(h.ComputeHash(b)).Replace("-", "").ToLowerInvariant();
+        }
+
+        const string PadUrl = "https://github.com/corbolma/CorbolPad/releases/download/v1.9.0/CorbolPad-Setup-1.9.0.exe";
+
+        static string Json(string url, string notes, string digest)
+        {
+            return "{\"tag_name\":\"v1.9.0\",\"body\":\"" + notes + "\",\"assets\":[{\"browser_download_url\":\"" + url + "\",\"digest\":" + (digest == null ? "null" : "\"sha256:" + digest + "\"") + "}]}";
+        }
+
+        static void StoreTests(bool net)
+        {
+            string h1 = new string('a', 64), h2 = new string('b', 64);
+            var r = Store.Parse("CorbolPad", Json(PadUrl, "Novità. SHA-256. Altro\\nSHA-256: `" + h1.ToUpper() + "`", h1));
+            Check("release letta", r.Version == "1.9.0" && r.Url == PadUrl && r.Sha256 == h1);
+            Check("basta lo SHA di GitHub", Store.Parse("CorbolPad", Json(PadUrl, "", h2)).Sha256 == h2);
+            Check("basta lo SHA delle note", Store.Parse("CorbolPad", Json(PadUrl, "SHA-256: " + h2, null)).Sha256 == h2);
+            Check("SHA diversi: rifiutata", Throws(() => Store.Parse("CorbolPad", Json(PadUrl, "SHA-256: " + h1, h2))) != null);
+            Check("senza SHA: rifiutata", Throws(() => Store.Parse("CorbolPad", Json(PadUrl, "", null))) != null);
+            Check("risposta non JSON", Throws(() => Store.Parse("CorbolPad", "<html>")) != null);
+            Check("risposta vuota", Throws(() => Store.Parse("CorbolPad", "{}")) != null);
+            foreach (string u in new[] { PadUrl.Replace("corbolma", "altri"), PadUrl.Replace("https", "http"), PadUrl.Replace("github.com", "github.com.evil.it"), PadUrl + "?x", PadUrl + "\n",
+                PadUrl.Replace("CorbolPad-Setup", "CorbolImg-Setup"), PadUrl.Replace("v1.9.0/", "v1.9.0/../../") })
+                Check("indirizzo rifiutato: " + u, !Store.ValidUrl("CorbolPad", u));
+            Check("1.10 è più nuova di 1.9", Store.Newer("1.10.0", "1.9.0") && !Store.Newer("1.9.0", "1.10.0") && !Store.Newer("1.9.0", "1.9.0") && !Store.Newer("1.9.0", ""));
+
+            var oldFile = Store.GetFile; var oldRun = Store.Run; var oldRunning = Store.Running; var oldCache = Store.CacheFile;
+            try
+            {
+                var body = new byte[] { 1, 2, 3 };
+                string ran = null;
+                int code = 0;
+                var open = new HashSet<string>();
+                Store.Running = () => open;
+                Store.GetFile = (u, f, p) => { File.WriteAllBytes(f, body); p(100); };
+                Store.Run = (exe, a) =>
+                {
+                    ran = Path.GetFileName(exe) + " " + a;
+                    Check("il file non si può cambiare dopo il controllo", Throws(() => File.WriteAllText(exe, "x")) != null);
+                    return code;
+                };
+                r.Sha256 = Sha(body);
+                string err = Throws(() => Store.Install("CorbolPad", r, s => { }));
+                Check("installa: " + err, err == null && ran == "CorbolPad-Setup-1.9.0.exe /silent");
+                code = 3; Check("già più nuova: va bene", Throws(() => Store.Install("CorbolPad", r, s => { })) == null);
+                code = 2; Check("installer fallito", Throws(() => Store.Install("CorbolPad", r, s => { })) != null);
+                code = 0; ran = null;
+                r.Sha256 = h1;
+                Check("SHA sbagliato: non parte", Throws(() => Store.Install("CorbolPad", r, s => { })) != null && ran == null);
+                r.Sha256 = Sha(body);
+                Store.GetFile = (u, f, p) => { File.WriteAllBytes(f, body); open.Add("corbolpad"); };
+                Check("aperta mentre si scarica: non parte", Throws(() => Store.Install("CorbolPad", r, s => { })) != null && ran == null);
+                open.Add("corbolip");
+                Check("i widget aperti si aggiornano lo stesso", Store.Blocked("CorbolPad") && !Store.Blocked("CorbolIp") && !Store.Blocked("CorbolImg"));
+                var other = new Release { Name = "CorbolPad", Version = "1.9.0", Url = "https://altrove.it/x.exe", Sha256 = h1 };
+                Check("altro indirizzo: non si scarica", Throws(() => Store.Install("CorbolImg", other, s => { })) != null);
+                Check("cartelle temporanee tolte", Directory.GetDirectories(Path.GetTempPath(), "CorbolSuite-dl-*").Length == 0);
+
+                Store.CacheFile = Path.Combine(Path.GetTempPath(), "corbolsuite-test-" + Guid.NewGuid().ToString("N") + ".txt");
+                Check("senza file: niente cache", Store.LoadCache() == null);
+                Store.SaveCache(new[] { r });
+                var back = Store.LoadCache();
+                Check("cache riletta", back != null && back.Count == 1 && back[0].Url == r.Url && back[0].Sha256 == r.Sha256);
+                File.WriteAllText(Store.CacheFile, File.ReadAllText(Store.CacheFile).Replace("corbolma", "altri"));
+                Check("cache manomessa: ignorata", Store.LoadCache() == null);
+                File.WriteAllLines(Store.CacheFile, new[] { DateTime.UtcNow.AddHours(-2).ToString("o") });
+                Check("cache vecchia: ignorata", Store.LoadCache() == null);
+                File.Delete(Store.CacheFile);
+            }
+            finally { Store.GetFile = oldFile; Store.Run = oldRun; Store.Running = oldRunning; Store.CacheFile = oldCache; }
+
+            if (!net) return;
+            // con /rete: scarica davvero i 6 installer e ne controlla lo SHA-256, senza eseguirli
+            Store.Run = (exe, a) => 0;
+            Store.Running = () => new HashSet<string>();
+            foreach (var n in AppFinder.Managed)
+            {
+                string err = Throws(() => { var x = Store.Latest(n); Store.Install(n, x, s => { }); Console.WriteLine("  " + n + " " + x.Version + " scaricata e verificata"); });
+                Check("da GitHub, " + n + ": " + err, err == null);
+            }
+            Store.Run = oldRun; Store.Running = oldRunning;
+        }
+
+        // Preme i pulsanti della finestra, con download e installer finti
+        static void Buttons()
+        {
+            var oldFile = Store.GetFile; var oldRun = Store.Run; var oldRunning = Store.Running;
+            var open = new HashSet<string> { "corbolpad" };
+            var ran = new List<string>();
+            var body = new byte[] { 7 };
+            try
+            {
+                Store.Running = () => open;
+                Store.GetFile = (u, f, p) => File.WriteAllBytes(f, body);
+                Store.Run = (exe, a) => { string n = Path.GetFileName(exe).Split('-')[0]; lock (ran) ran.Add(n); return n == "CorbolImg" ? 2 : 0; };
+                var names = new[] { "CorbolImg", "CorbolMusic", "CorbolPad", "CorbolSys" };
+                Func<List<AppInfo>> scan = () => names.Select(n => new AppInfo { Link = Corbol.Link.Find(n), Exe = n == "CorbolSys" ? null : "C:\\finta\\" + n + ".exe", Version = n == "CorbolSys" ? "" : "1.0.0" }).ToList();
+                using (var f = new MainForm(scan, true))
+                {
+                    f.StartPosition = FormStartPosition.Manual;
+                    f.Location = new Point(-5000, -5000);
+                    f.ShowInTaskbar = false;
+                    f.Show();
+                    f.SetLatest(names.Select(n => new Release { Name = n, Version = "2.0.0", Sha256 = Sha(body),
+                        Url = "https://github.com/corbolma/" + n + "/releases/download/v2.0.0/" + n + "-Setup-2.0.0.exe" }));
+                    Func<string, Button> button = s => All(f).OfType<Button>().FirstOrDefault(b => b.Visible && b.Text == s);
+                    Check("aggiorna tutto: 3", button("Aggiorna tutto (3)") != null);
+                    button("Aggiorna tutto (3)").PerformClick();
+                    Func<string> sub = () => string.Join(" / ", All(f).OfType<Label>().Select(l => l.Text).ToArray());
+                    Check("dice di chiudere quella aperta: " + sub(), sub().Contains("Chiudi prima CorbolPad"));
+                    Wait(() => ran.Count >= 2);
+                    Wait(() => sub().Contains("CorbolImg: l'installer si è fermato"));
+                    Check("una dopo l'altra, anche se la prima fallisce, senza quella aperta: " + string.Join(",", ran.ToArray()), ran.SequenceEqual(new[] { "CorbolImg", "CorbolMusic" }));
+                    Check("l'errore resta scritto: " + sub(), sub().Contains("CorbolImg: l'installer si è fermato"));
+                    ran.Clear();
+                    Check("c'è il pulsante Installa", button("Installa") != null);
+                    button("Installa").PerformClick();
+                    Wait(() => ran.Count > 0 && button("Installa") != null);
+                    Check("installa quella che manca", ran.SequenceEqual(new[] { "CorbolSys" }));
+                }
+            }
+            finally { Store.GetFile = oldFile; Store.Run = oldRun; Store.Running = oldRunning; }
+        }
+
+        static void Wait(Func<bool> done)
+        {
+            var until = DateTime.Now.AddSeconds(10);
+            while (!done() && DateTime.Now < until) { Application.DoEvents(); System.Threading.Thread.Sleep(20); }
+        }
+
         static string Put(string dir, string file)
         {
             Directory.CreateDirectory(dir);
@@ -117,15 +263,42 @@ namespace CorbolSuite
             return p;
         }
 
+        static bool fake; // finge aggiornamenti e app mancanti
+
+        static List<AppInfo> FakeScan()
+        {
+            var l = AppFinder.Scan();
+            foreach (var a in l.Where(x => x.Name == "CorbolMusic" || x.Name == "CorbolImg")) { a.Exe = null; a.Version = ""; }
+            return l.OrderBy(a => a.Installed ? 0 : 1).ToList();
+        }
+
+        static void SetupShot(string dir)
+        {
+            using (var f = new Setup.SetupForm())
+            {
+                f.StartPosition = FormStartPosition.Manual;
+                f.Location = new Point(-5000, -5000);
+                f.ShowInTaskbar = false;
+                f.Show();
+                Application.DoEvents();
+                using (var b = new Bitmap(f.Width, f.Height))
+                {
+                    f.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size));
+                    b.Save(Path.Combine(dir, "installer.png"), ImageFormat.Png);
+                }
+            }
+        }
+
         static void Shot(string dir, string file, bool dark, int w, int h)
         {
-            using (var f = new MainForm(AppFinder.Scan, dark))
+            using (var f = new MainForm(fake ? (Func<List<AppInfo>>)FakeScan : AppFinder.Scan, dark))
             {
                 f.StartPosition = FormStartPosition.Manual;
                 f.Location = new Point(-5000, -5000);
                 f.ShowInTaskbar = false;
                 f.ClientSize = new Size(w, h);
                 f.Show();
+                if (fake) f.SetLatest(AppFinder.Managed.Select(n => new Release { Name = n, Version = n == "CorbolSys" ? "1.8.1" : "9.10.11" }));
                 f.SetRunning(AppFinder.RunningNames());
                 Application.DoEvents();
                 var tiles = All(f).OfType<Tile>().ToList();

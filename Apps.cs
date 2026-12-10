@@ -18,6 +18,7 @@ namespace CorbolSuite
         public LinkApp Link;
         public string Exe;       // null = non installata
         public string Version;   // "1.8.0", "" se non si sa
+        public bool Managed { get { return AppFinder.Managed.Contains(Name); } }
         public string Name { get { return Link.Name; } }
         public bool Installed { get { return Exe != null; } }
         public string About { get { return L.T(Link.It, Link.En); } }
@@ -25,18 +26,23 @@ namespace CorbolSuite
 
     static class AppFinder
     {
+        // Le app pubblicate su GitHub: quelle che CorbolSuite installa, aggiorna e rimuove
+        public static readonly string[] Managed = { "CorbolImg", "CorbolIp", "CorbolMusic", "CorbolPad", "CorbolPrompt", "CorbolSys" };
+        // Widget senza documenti: si possono aggiornare anche mentre sono aperti
+        public static readonly string[] Widgets = { "CorbolIp", "CorbolSys" };
+
         // Sostituibili nei test
         public static string ProgramsDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs");
         public static Func<string, string> RegisteredDir = ReadRegisteredDir;
 
-        // Tutte le app della famiglia: prima le installate, poi le altre, in ordine alfabetico
+        // Prima le app installate, poi quelle che si possono installare, in ordine alfabetico
         public static List<AppInfo> Scan()
         {
             return Corbol.Link.Apps.Select(a =>
             {
                 string exe = FindExe(a.Name);
                 return new AppInfo { Link = a, Exe = exe, Version = exe == null ? "" : ReadVersion(exe) };
-            }).OrderBy(a => a.Installed ? 0 : 1).ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            }).Where(a => a.Installed || a.Managed).OrderBy(a => a.Installed ? 0 : 1).ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList();
         }
 
         public static string FindExe(string name)
