@@ -74,6 +74,11 @@ namespace CorbolSuite
             return bad == 0 ? 0 : 1;
         }
 
+        static IEnumerable<Control> All(Control c)
+        {
+            return c.Controls.Cast<Control>().SelectMany(x => new[] { x }.Concat(All(x)));
+        }
+
         static string Put(string dir, string file)
         {
             Directory.CreateDirectory(dir);
@@ -93,7 +98,19 @@ namespace CorbolSuite
                 f.Show();
                 f.SetRunning(AppFinder.RunningNames());
                 Application.DoEvents();
-                Check(file + ": niente barra orizzontale", !f.Controls.OfType<Panel>().Any(p => p.HorizontalScroll.Visible));
+                var tiles = All(f).OfType<Tile>().ToList();
+                var bar = All(f).OfType<VScrollBar>().Single();
+                int room = bar.Parent.ClientSize.Width - (bar.Visible ? bar.Width : 0);
+                Check(file + " " + w + ": i riquadri stanno nella finestra", tiles.All(t => t.Left >= 0 && t.Right <= room));
+                Check(file + " " + w + ": la larghezza è riempita", tiles.Max(t => t.Right) > room - 40);
+                Check(file + " " + w + ": niente scorrimento automatico", All(f).OfType<Panel>().All(p => !p.AutoScroll));
+                if (bar.Visible)
+                {
+                    bar.Value = bar.Maximum + 1 - bar.LargeChange;
+                    Check(file + " " + w + ": in fondo si vede l'ultimo riquadro", tiles.Max(t => t.Bottom) <= bar.Parent.ClientSize.Height);
+                    bar.Value = 0;
+                }
+                else Check(file + " " + w + ": senza barra si vede tutto", tiles.Max(t => t.Bottom) <= bar.Parent.ClientSize.Height);
                 using (var b = new Bitmap(f.Width, f.Height))
                 {
                     f.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size));

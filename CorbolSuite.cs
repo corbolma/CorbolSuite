@@ -60,7 +60,8 @@ namespace CorbolSuite
 
         readonly Func<List<AppInfo>> scan;
         readonly float scale;
-        readonly Panel grid = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+        readonly Panel grid = new Panel { Dock = DockStyle.Fill };
+        readonly VScrollBar bar = new VScrollBar { Visible = false, TabStop = false };   // quella automatica del Panel fa comparire anche l'orizzontale
         readonly Panel head = new Panel { Dock = DockStyle.Top };
         readonly Label title = new Label { AutoSize = true, UseMnemonic = false };
         readonly Label sub = new Label { AutoSize = true, UseMnemonic = false };
@@ -97,6 +98,7 @@ namespace CorbolSuite
             Controls.Add(grid);
             Controls.Add(head);
             grid.Resize += delegate { Arrange(); };
+            bar.ValueChanged += delegate { Place(); };
 
             Reload();
             ApplyTheme();
@@ -153,12 +155,14 @@ namespace CorbolSuite
                 t.TabIndex = i;
                 t.SetTheme(theme);
                 t.Open += delegate { OpenApp(t); };
+                t.GotFocus += delegate { Reveal(t); };
                 if (t.App.Installed) t.ContextMenuStrip = MenuFor(t);
                 tips.SetToolTip(t, t.App.Installed ? t.App.Exe : L.T("Non installata su questo PC", "Not installed on this PC"));
                 grid.Controls.Add(t);
             }
             other.Visible = showOther = apps.Any(a => !a.Installed) && apps.Any(a => a.Installed);
             grid.Controls.Add(other);
+            grid.Controls.Add(bar);
             grid.ResumeLayout();
             ShowCount();
             Arrange();
@@ -249,23 +253,34 @@ namespace CorbolSuite
 
         int columns = 1;
 
-        // Riquadri in colonne larghe uguali, quante ne entrano; le app non installate sotto il loro titolo
+        // Quante colonne entrano e se serve la barra verticale
         void Arrange()
         {
-            if (tiles.Count == 0) return;
-            int m = S(20), gap = S(12), th = S(92);
-            // la barra verticale si conta da subito, se servirà: altrimenti i riquadri sporgono e ne compare una orizzontale
-            int w = 0;
-            foreach (int bar in new[] { 0, SystemInformation.VerticalScrollBarWidth })
+            int high = 0;
+            foreach (bool scroll in new[] { false, true })
             {
-                w = Math.Max(S(200), grid.Width - bar - 2 * m);
-                columns = Math.Max(1, (w + gap) / (S(250) + gap));
-                int inst = tiles.Count(t => t.App.Installed), no = tiles.Count - inst;
-                int rows = (inst + columns - 1) / columns + (no + columns - 1) / columns;
-                if (rows * (th + gap) + (showOther ? S(40) : 0) + S(8) <= grid.Height) break;
+                high = Place(scroll ? bar.Width : 0, 0);
+                if (high <= grid.ClientSize.Height) { bar.Visible = false; return; }
             }
+            int page = Math.Max(1, grid.ClientSize.Height);
+            bar.SetBounds(grid.ClientSize.Width - bar.Width, 0, bar.Width, page);
+            bar.SmallChange = S(40);
+            bar.LargeChange = page;
+            bar.Maximum = high - 1;   // con LargeChange = pagina il valore massimo raggiungibile è high - page
+            bar.Value = Math.Min(bar.Value, Math.Max(0, high - page));
+            bar.Visible = true;
+            Place();
+        }
+
+        void Place() { Place(bar.Width, bar.Value); }
+
+        // Mette i riquadri in colonne larghe uguali, le app non installate sotto il loro titolo; restituisce l'altezza totale
+        int Place(int barWidth, int scrolled)
+        {
+            int m = S(20), gap = S(12), th = S(92), y = -scrolled;
+            int w = Math.Max(S(200), grid.ClientSize.Width - barWidth - 2 * m);
+            columns = Math.Max(1, (w + gap) / (S(250) + gap));
             int tw = (w - gap * (columns - 1)) / columns;
-            int dy = grid.AutoScrollPosition.Y, y = 0;
             grid.SuspendLayout();
             foreach (bool on in new[] { true, false })
             {
@@ -273,17 +288,35 @@ namespace CorbolSuite
                 if (part.Count == 0) continue;
                 if (!on && showOther)
                 {
-                    y += S(10);
-                    other.Location = new Point(m, y + dy);
-                    y += S(30);
+                    other.Location = new Point(m, y + S(10));
+                    y += S(40);
                 }
                 for (int i = 0; i < part.Count; i++)
-                    part[i].SetBounds(m + (i % columns) * (tw + gap), y + (i / columns) * (th + gap) + dy, tw, th);
+                    part[i].SetBounds(m + (i % columns) * (tw + gap), y + (i / columns) * (th + gap), tw, th);
                 y += (part.Count + columns - 1) / columns * (th + gap);
             }
-            grid.AutoScrollMinSize = new Size(0, y + S(8));
             grid.ResumeLayout();
+            return y + scrolled + S(8);
         }
+
+        void ScrollTo(int v)
+        {
+            if (bar.Visible) bar.Value = Math.Max(0, Math.Min(v, bar.Maximum + 1 - bar.LargeChange));
+        }
+
+        void Reveal(Tile t)
+        {
+            if (t.Top < 0) ScrollTo(bar.Value + t.Top - S(8));
+            else if (t.Bottom > grid.ClientSize.Height) ScrollTo(bar.Value + t.Bottom - grid.ClientSize.Height + S(8));
+        }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            ScrollTo(bar.Value - e.Delta * S(80) / 120);
+        }
+
+        protected override void OnLoad(EventArgs e) { base.OnLoad(e); Arrange(); }
 
         // Frecce: si spostano tra i riquadri delle app installate
         protected override bool ProcessCmdKey(ref Message msg, Keys k)
@@ -294,7 +327,7 @@ namespace CorbolSuite
                 var inst = tiles.Where(t => t.App.Installed).ToList();
                 int i = inst.FindIndex(t => t.Focused);
                 int j = i < 0 ? 0 : i + d;
-                if (j >= 0 && j < inst.Count) { inst[j].Focus(); grid.ScrollControlIntoView(inst[j]); }
+                if (j >= 0 && j < inst.Count) { inst[j].Focus(); }
                 return true;
             }
             if (k == Keys.F5) { Reload(); CheckRunning(); return true; }
@@ -328,7 +361,7 @@ namespace CorbolSuite
         void TitleBar()
         {
             if (!IsHandleCreated) return;
-            try { SetWindowTheme(grid.Handle, theme.Dark ? "DarkMode_Explorer" : "Explorer", null); } catch { } // barra di scorrimento
+            try { SetWindowTheme(bar.Handle, theme.Dark ? "DarkMode_Explorer" : "Explorer", null); } catch { } // barra di scorrimento
             int dark = theme.Dark ? 1 : 0;
             try { if (DwmSetWindowAttribute(Handle, 20, ref dark, 4) != 0) DwmSetWindowAttribute(Handle, 19, ref dark, 4); } catch { }
         }
