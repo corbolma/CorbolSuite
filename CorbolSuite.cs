@@ -72,7 +72,7 @@ namespace CorbolSuite
         List<Tile> tiles = new List<Tile>();
         string signature;
         Theme theme;
-        bool checking, errorShown, showOther;
+        bool checking, errorShown, showOther, built;
 
         public MainForm(Func<List<AppInfo>> scan, bool dark)
         {
@@ -80,7 +80,8 @@ namespace CorbolSuite
             theme = Theme.Get(dark);
             Text = "CorbolSuite";
             Font = new Font("Segoe UI", 9f);
-            using (var g = CreateGraphics()) scale = g.DpiX / 96f;
+            // Non CreateGraphics(): creerebbe già qui la finestra, e Windows potrebbe attivarla (OnActivated) mentre è a metà
+            using (var g = Graphics.FromHwnd(IntPtr.Zero)) scale = g.DpiX / 96f;
             ClientSize = new Size(S(900), S(560));
             MinimumSize = new Size(S(340), S(320));
             StartPosition = FormStartPosition.CenterScreen;
@@ -105,6 +106,7 @@ namespace CorbolSuite
             timer.Tick += delegate { CheckRunning(); };
             timer.Start();
             SystemEvents.UserPreferenceChanged += OnPreference;
+            built = true;
         }
 
         int S(int v) { return (int)Math.Round(v * scale); }
@@ -112,6 +114,7 @@ namespace CorbolSuite
         protected override void OnActivated(EventArgs e)
         {
             base.OnActivated(e);
+            if (!built || Disposing || IsDisposed) return; // a metà costruzione o già chiusa
             Reload();       // nel frattempo si può aver installato, aggiornato o tolto qualcosa
             CheckRunning();
         }

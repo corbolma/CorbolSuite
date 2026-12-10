@@ -24,6 +24,7 @@ namespace CorbolSuite
         static int Main(string[] args)
         {
             L.Set("it");
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException); // un errore nella finestra fa fallire i controlli
             string tmp = Path.Combine(Path.GetTempPath(), "corbolsuite-test-" + Guid.NewGuid().ToString("N"));
             string real = AppFinder.ProgramsDir;
             var realReg = AppFinder.RegisteredDir;
@@ -62,6 +63,8 @@ namespace CorbolSuite
             Check("versione illeggibile", AppFinder.ShortVersion("boh") == "");
             Check("questo processo risulta aperto", AppFinder.RunningNames().Contains(System.Diagnostics.Process.GetCurrentProcess().ProcessName.ToLowerInvariant()));
 
+            Activation();
+
             if (args.Length > 0)
             {
                 Application.EnableVisualStyles();
@@ -72,6 +75,33 @@ namespace CorbolSuite
             }
             Console.WriteLine(ok + " controlli riusciti, " + bad + " falliti");
             return bad == 0 ? 0 : 1;
+        }
+
+        // Windows può attivare la finestra in qualunque momento, anche mentre si sta costruendo
+        static void Activation()
+        {
+            var activated = typeof(MainForm).GetMethod("OnActivated", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            int version = 0;
+            Func<List<AppInfo>> scan = () => Corbol.Link.Apps.Select(a => new AppInfo { Link = a, Exe = "C:\\finta\\" + a.Name + ".exe", Version = "1." + version }).ToList();
+            using (var f = new MainForm(scan, true))
+            {
+                Check("il costruttore non crea ancora la finestra", !f.IsHandleCreated);
+                f.StartPosition = FormStartPosition.Manual;
+                f.Location = new Point(-5000, -5000);
+                f.ShowInTaskbar = false;
+                foreach (string mode in new[] { "prima di mostrarla", "visibile", "ridotta", "nascosta" })
+                {
+                    if (mode == "visibile") f.Show();
+                    if (mode == "ridotta") f.WindowState = FormWindowState.Minimized;
+                    if (mode == "nascosta") f.Hide();
+                    version++;
+                    string err = null;
+                    try { activated.Invoke(f, new object[] { EventArgs.Empty }); Application.DoEvents(); }
+                    catch (Exception ex) { err = (ex.InnerException ?? ex).Message; }
+                    Check("attivata con elenco cambiato, " + mode + ": " + err, err == null);
+                    Check("elenco riletto, " + mode, All(f).OfType<Tile>().All(t => t.App.Version == "1." + version));
+                }
+            }
         }
 
         static IEnumerable<Control> All(Control c)
