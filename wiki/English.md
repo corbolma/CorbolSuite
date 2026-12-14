@@ -35,6 +35,6 @@
 | [CorbolSys](https://github.com/corbolma/CorbolSys) | PC health (widget) |
 | [CorbolSup](https://github.com/corbolma/CorbolSup) | support requests |
 
-Today CorbolSuite installs, updates and removes **CorbolImg, CorbolIp, CorbolMusic, CorbolPad, CorbolPrompt and CorbolSys** by itself; the others, when installed, show in the window and open from there.
+CorbolSuite installs, updates and removes all of them.
 
 Found a problem or have an idea? [Open an issue](https://github.com/corbolma/CorbolSuite/issues).

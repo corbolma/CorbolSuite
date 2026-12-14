@@ -17,9 +17,9 @@ Ogni app è una **casella** con icona, nome, descrizione e versione. Prima vengo
 - **Aggiorna**: lo stesso, per un'app che ha una versione nuova. **Aggiorna tutto** le fa tutte, CorbolSuite per ultima.
 - **Tasto destro** su un'app: **Mostra nella cartella**, **Reinstalla**, **Rimuovi…**.
 
-Un'app **aperta** non si aggiorna e non si rimuove: va chiusa prima, per non perdere il lavoro. Fanno eccezione i widget **CorbolIp** e **CorbolSys**, che non hanno documenti: si chiudono e si riaprono da soli.
+Un'app **aperta** non si aggiorna e non si rimuove: va chiusa prima, per non perdere il lavoro. Fanno eccezione le app vicino all'orologio senza documenti, **CorbolIp**, **CorbolSys** e **CorbolSup**: il loro installer le chiude e le riapre da solo.
 
-Le app che CorbolSuite installa e aggiorna sono CorbolImg, CorbolIp, CorbolMusic, CorbolPad, CorbolPrompt e CorbolSys. Le altre app Corbol, se sono installate, compaiono nella finestra e si aprono da lì; si installano e si aggiornano dai loro installer.
+CorbolSuite installa e aggiorna tutte le app Corbol: Corbol3D, CorbolCalc, CorbolFile, CorbolImg, CorbolIp, CorbolMusic, CorbolPad, CorbolPrompt, CorbolSup, CorbolSys e CorbolZ.
 
 ## L'icona vicino all'orologio
 - **Clic**: apre la finestra.

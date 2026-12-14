@@ -35,6 +35,6 @@
 | [CorbolSys](https://github.com/corbolma/CorbolSys) | stato del PC (widget) |
 | [CorbolSup](https://github.com/corbolma/CorbolSup) | richieste di assistenza |
 
-Oggi CorbolSuite installa, aggiorna e rimuove da sola **CorbolImg, CorbolIp, CorbolMusic, CorbolPad, CorbolPrompt e CorbolSys**; le altre, se sono installate, compaiono nella finestra e si aprono da lì.
+CorbolSuite le installa, le aggiorna e le rimuove tutte.
 
 Hai trovato un problema o hai un'idea? [Apri una segnalazione](https://github.com/corbolma/CorbolSuite/issues).

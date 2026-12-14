@@ -27,9 +27,11 @@ namespace CorbolSuite
     static class AppFinder
     {
         // Le app pubblicate su GitHub: quelle che CorbolSuite installa, aggiorna e rimuove
-        public static readonly string[] Managed = { "CorbolImg", "CorbolIp", "CorbolMusic", "CorbolPad", "CorbolPrompt", "CorbolSys" };
-        // Widget senza documenti: si possono aggiornare anche mentre sono aperti
-        public static readonly string[] Widgets = { "CorbolIp", "CorbolSys" };
+        public static readonly string[] Managed = { "Corbol3D", "CorbolCalc", "CorbolFile", "CorbolImg", "CorbolIp", "CorbolMusic",
+                                                    "CorbolPad", "CorbolPrompt", "CorbolSup", "CorbolSys", "CorbolZ" };
+        // App senza documenti che stanno vicino all'orologio: si possono aggiornare anche mentre sono aperte
+        // (il loro installer le chiude e le riapre)
+        public static readonly string[] Widgets = { "CorbolIp", "CorbolSup", "CorbolSys" };
 
         // Sostituibili nei test
         public static string ProgramsDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs");

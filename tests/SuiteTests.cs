@@ -36,6 +36,7 @@ namespace CorbolSuite
                 Check("nessuna app: tutte non installate", AppFinder.Scan().All(a => !a.Installed));
                 Check("si propongono solo le app pubblicate", AppFinder.Scan().Select(a => a.Name).SequenceEqual(AppFinder.Managed));
                 Check("le app pubblicate sono nella tabella", AppFinder.Managed.All(n => Corbol.Link.Find(n) != null));
+                Check("tutte le app della tabella si installano da qui", Corbol.Link.Apps.All(a => AppFinder.Managed.Contains(a.Name)));
 
                 string pad = Put(Path.Combine(tmp, "Programs", "CorbolPad"), "CorbolPad.exe");
                 Check("trovata nella cartella standard", AppFinder.FindExe("CorbolPad") == pad);
@@ -181,6 +182,9 @@ namespace CorbolSuite
                 Check("aperta mentre si scarica: non parte", Throws(() => Store.Install("CorbolPad", r, s => { })) != null && ran == null);
                 open.Add("corbolip");
                 Check("i widget aperti si aggiornano lo stesso", Store.Blocked("CorbolPad") && !Store.Blocked("CorbolIp") && !Store.Blocked("CorbolImg"));
+                open.Add("corbolsup"); open.Add("corbol3d");
+                Check("CorbolSup aperta vicino all'orologio si aggiorna, Corbol3D aperta no", !Store.Blocked("CorbolSup") && Store.Blocked("Corbol3D"));
+                open.Remove("corbolsup"); open.Remove("corbol3d");
                 var other = new Release { Name = "CorbolPad", Version = "1.9.0", Url = "https://altrove.it/x.exe", Sha256 = h1 };
                 Check("altro indirizzo: non si scarica", Throws(() => Store.Install("CorbolImg", other, s => { })) != null);
                 Check("cartelle temporanee tolte", Directory.GetDirectories(Path.GetTempPath(), "CorbolSuite-dl-*").Length == 0);

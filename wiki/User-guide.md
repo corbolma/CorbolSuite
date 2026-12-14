@@ -17,9 +17,9 @@ Each app is a **tile** with icon, name, description and version. Installed apps 
 - **Update**: the same, for an app with a new version. **Update all** does them all, CorbolSuite last.
 - **Right-click** an app: **Show in folder**, **Reinstall**, **Remove…**.
 
-An **open** app is not updated or removed: close it first, so no work is lost. The exceptions are the **CorbolIp** and **CorbolSys** widgets, which have no documents: they close and reopen by themselves.
+An **open** app is not updated or removed: close it first, so no work is lost. The exceptions are the apps next to the clock with no documents, **CorbolIp**, **CorbolSys** and **CorbolSup**: their installer closes and reopens them by itself.
 
-The apps CorbolSuite installs and updates are CorbolImg, CorbolIp, CorbolMusic, CorbolPad, CorbolPrompt and CorbolSys. The other Corbol apps, when installed, show in the window and open from there; they are installed and updated with their own installers.
+CorbolSuite installs and updates every Corbol app: Corbol3D, CorbolCalc, CorbolFile, CorbolImg, CorbolIp, CorbolMusic, CorbolPad, CorbolPrompt, CorbolSup, CorbolSys and CorbolZ.
 
 ## The icon next to the clock
 - **Click**: opens the window.

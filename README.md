@@ -10,7 +10,7 @@ Una finestra con tutte le app Corbol: mostra quelle installate sul PC, le apre c
 - **Assistente IA** (in alto, o dal menu dell'icona): le impostazioni dell'assistente comuni a tutte le app Corbol, cioè servizio (Claude Code, Claude, compatibile OpenAI come Mistral o Groq, assistente locale), chiavi, modelli e dati personali, più l'elenco delle app con la casella per seguirle o no. Una casella si cambia solo con l'app chiusa; le chiavi sono cifrate in `%APPDATA%\Corbol\ai.txt`
 - **F5**: rilegge le app e cerca aggiornamenti
 
-Un'app aperta non si aggiorna e non si rimuove: va chiusa prima, per non perdere il lavoro. Fanno eccezione i widget CorbolIp e CorbolSys, che si riaprono da soli.
+Un'app aperta non si aggiorna e non si rimuove: va chiusa prima, per non perdere il lavoro. Fanno eccezione CorbolIp, CorbolSys e CorbolSup, che stanno vicino all'orologio e si riaprono da sole.
 
 Segue la lingua (italiano o inglese) e il tema chiaro o scuro di Windows.
 

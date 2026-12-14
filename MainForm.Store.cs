@@ -51,7 +51,6 @@ namespace CorbolSuite
                     try { found.Add(Store.Latest(name)); }
                     catch (Exception ex)
                     {
-                        if (name == Store.Suite) continue; // finché CorbolSuite non è pubblicata
                         err = name + ": " + ex.Message;
                         if (found.Count == 0) break;       // senza rete è inutile insistere con le altre
                     }
