@@ -62,6 +62,7 @@ namespace CorbolSuite
                 m.Items.Add(app.Name, AppFinder.IconOf(app.Exe, m.ImageScalingSize.Width), delegate { form.OpenApp(app); });
             }
             if (apps.Count > 0) m.Items.Add(new ToolStripSeparator());
+            m.Items.Add(L.T("Assistente IA…", "AI assistant…"), null, delegate { form.ShowAiSettings(); });
             m.Items.Add(new ToolStripMenuItem(L.T("Avvia con Windows", "Start with Windows"), null, delegate { ToggleStartup(); }) { Checked = Startup() });
             m.Items.Add(L.T("Esci", "Exit"), null, delegate { form.Quit(); });
         }

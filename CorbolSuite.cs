@@ -112,6 +112,7 @@ namespace CorbolSuite
             main.Padding = new Padding(S(6), S(2), S(6), S(2));
             main.Top = S(16);
             main.Click += delegate { MainClicked(); };
+            AddAiButton();   // AiPage.cs
             head.Resize += delegate { sub.Width = head.ClientSize.Width - sub.Left - S(20); };
             head.Controls.Add(main);
             head.Controls.Add(title);
@@ -410,6 +411,7 @@ namespace CorbolSuite
             main.FlatAppearance.BorderColor = theme.Border;
             main.FlatAppearance.MouseOverBackColor = theme.CardHover;
             main.FlatAppearance.MouseDownBackColor = theme.CardPressed;
+            ThemeAiButton();
             other.ForeColor = theme.Dim;
             sub.ForeColor = errorShown ? theme.Error : theme.Dim;
             foreach (var t in tiles) t.SetTheme(theme);

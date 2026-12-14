@@ -68,6 +68,7 @@ namespace CorbolSuite
             Activation();
             Buttons();
             TrayTests();
+            AiPageTests();
             StoreTests(args.Contains("/rete"));
 
             if (args.Length > 0 && args[0] != "/rete")
@@ -275,10 +276,45 @@ namespace CorbolSuite
                     tray.Fill(m);
                     tray.Fill(m);
                     Check("menu dell'icona", m.Items.Cast<ToolStripItem>().Where(i => !(i is ToolStripSeparator)).Select(i => i.Text)
-                        .SequenceEqual(new[] { "Apri CorbolSuite", "CorbolPad", "Avvia con Windows", "Esci" }));
+                        .SequenceEqual(new[] { "Apri CorbolSuite", "CorbolPad", "Assistente IA…", "Avvia con Windows", "Esci" }));
                     m.Items[m.Items.Count - 1].PerformClick();
                 }
                 Check("Esci chiude, finestra " + (shown ? "aperta" : "mai mostrata"), closed == 1 && f.IsDisposed);
+            }
+        }
+
+        // "Stesse impostazioni in tutte le app Corbol" di ogni app, nel suo settings.txt (in una cartella finta)
+        static void AiPageTests()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "corbolsuite-aitest-" + Guid.NewGuid().ToString("N"));
+            AppAiSettings.Root = dir;
+            try
+            {
+                Check("app mai configurata: impostazioni comuni", AppAiSettings.Shared("CorbolPad"));
+                Directory.CreateDirectory(Path.Combine(dir, "CorbolPad"));
+                File.WriteAllLines(AppAiSettings.PathOf("CorbolPad"), new[] { "ai.enabled=1", "ai.provider=claude", "lang=it" });
+                Check("servizio già scelto: le sue impostazioni", !AppAiSettings.Shared("CorbolPad"));
+                AppAiSettings.SetShared("CorbolPad", true);
+                var lines = File.ReadAllLines(AppAiSettings.PathOf("CorbolPad"));
+                Check("ai.shared=1 aggiunta, le altre righe restano", AppAiSettings.Shared("CorbolPad")
+                      && lines.SequenceEqual(new[] { "ai.enabled=1", "ai.provider=claude", "lang=it", "ai.shared=1" }));
+                AppAiSettings.SetShared("CorbolPad", false);
+                lines = File.ReadAllLines(AppAiSettings.PathOf("CorbolPad"));
+                Check("ai.shared=0 al suo posto", !AppAiSettings.Shared("CorbolPad") && lines.Length == 4 && lines[3] == "ai.shared=0");
+                AppAiSettings.SetShared("CorbolZ", true);
+                Check("settings.txt creato se manca", File.Exists(AppAiSettings.PathOf("CorbolZ")) && AppAiSettings.Shared("CorbolZ"));
+
+                string sup = Path.Combine(dir, "sup");
+                Directory.CreateDirectory(sup);
+                var app = new AppInfo { Link = Corbol.Link.Find("CorbolSup"), Exe = Path.Combine(sup, "CorbolSup.exe"), Version = "" };
+                Check("CorbolSup senza CorbolSup.ini", !AppAiSettings.ManagedBySupport(app));
+                File.WriteAllLines(Path.Combine(sup, "CorbolSup.ini"), new[] { "[assistenza]", "ai.provider=openai" });
+                Check("CorbolSup configurata dall'assistenza", AppAiSettings.ManagedBySupport(app));
+            }
+            finally
+            {
+                AppAiSettings.Root = null;
+                try { Directory.Delete(dir, true); } catch { }
             }
         }
 
