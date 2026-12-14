@@ -13,7 +13,7 @@ set ICON=
 if exist corbolsuite.ico set ICON=/win32icon:corbolsuite.ico
 "%CSC%" /nologo /codepage:65001 /target:winexe /optimize+ /out:CorbolSuite.exe %ICON% ^
   /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Core.dll /r:System.Web.Extensions.dll ^
-  CorbolSuite.cs MainForm.Store.cs Store.cs Tile.cs Apps.cs CorbolLink.cs Lang.cs Version.cs
+  CorbolSuite.cs Tray.cs MainForm.Store.cs Store.cs Tile.cs Apps.cs CorbolLink.cs Lang.cs Version.cs
 if errorlevel 1 (
   echo Compilazione fallita.
   exit /b 1

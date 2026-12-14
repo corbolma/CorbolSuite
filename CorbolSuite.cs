@@ -1,5 +1,6 @@
 // CorbolSuite: una finestra con tutte le app Corbol. Trova quelle installate e le apre; installa, aggiorna e rimuove (MainForm.Store.cs).
 //   CorbolSuite.exe /install CorbolPad,CorbolImg   -> si apre e installa quelle app (lo usa l'installer)
+//   CorbolSuite.exe /tray                        -> solo l'icona vicino all'orologio (avvio con Windows)
 // C# 5 (csc di .NET Framework 4): niente interpolazione di stringhe né operatori ?. .
 using System;
 using System.Collections.Generic;
@@ -27,11 +28,12 @@ namespace CorbolSuite
         static void Main(string[] args)
         {
             // Una sola finestra: il secondo avvio porta davanti la prima ed esce
-            bool first;
+            bool first, tray = args.Contains("/tray", StringComparer.OrdinalIgnoreCase);
             using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\CorbolSuite.Show", out first))
             {
                 if (!first)
                 {
+                    if (tray) return;
                     AllowSetForegroundWindow(-1);
                     show.Set();
                     return;
@@ -42,7 +44,7 @@ namespace CorbolSuite
                 Application.SetCompatibleTextRenderingDefault(false);
                 L.LoadFromSettings();
                 Link.Tr = L.T;
-                var f = new MainForm(AppFinder.Scan, Theme.WindowsIsDark()) { Online = true };
+                var f = new MainForm(AppFinder.Scan, Theme.WindowsIsDark()) { Online = true, HideOnClose = true };
                 int at = Array.FindIndex(args, a => a.Equals("/install", StringComparison.OrdinalIgnoreCase));
                 if (at >= 0 && at + 1 < args.Length) f.InstallAtStart = args[at + 1].Split(',');
                 var h = f.Handle;
@@ -50,7 +52,18 @@ namespace CorbolSuite
                 {
                     try { f.BeginInvoke((MethodInvoker)f.ComeToFront); } catch (InvalidOperationException) { } // si sta chiudendo
                 }, null, -1, false);
-                Application.Run(f);
+                // L'installer chiude CorbolSuite con questo evento: la X la nasconde soltanto (stesso nome in Setup.cs)
+                using (var exit = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\CorbolSuite.Exit"))
+                using (new Tray(f))
+                {
+                    ThreadPool.RegisterWaitForSingleObject(exit, delegate
+                    {
+                        try { f.BeginInvoke((MethodInvoker)f.Quit); } catch (InvalidOperationException) { }
+                    }, null, -1, true);
+                    f.FormClosed += delegate { Application.ExitThread(); };
+                    if (!tray) f.Show();
+                    Application.Run();
+                }
             }
         }
     }
@@ -139,10 +152,34 @@ namespace CorbolSuite
             base.Dispose(disposing);
         }
 
+        public bool HideOnClose;                    // c'è l'icona vicino all'orologio: la X nasconde la finestra
+        public event Action HiddenToTray;
+        public event Action<string> HiddenError;    // un errore mentre la finestra non si vede
+        bool quitting;
+
+        public List<AppInfo> ScanApps() { return scan(); }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (HideOnClose && !quitting && e.CloseReason == CloseReason.UserClosing)
+            {
+                e.Cancel = true;
+                Hide();
+                if (HiddenToTray != null) HiddenToTray();
+            }
+            base.OnFormClosing(e);
+        }
+
+        public void Quit()
+        {
+            quitting = true;
+            Close();
+        }
+
         public void ComeToFront()
         {
-            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
             Show();
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
             Activate();
         }
 
@@ -166,7 +203,7 @@ namespace CorbolSuite
                 var t = tiles[i];
                 t.TabIndex = i;
                 t.SetTheme(theme);
-                t.Open += delegate { OpenApp(t); };
+                t.Open += delegate { OpenApp(t.App); };
                 t.Act += delegate { Enqueue(t.App.Name); };
                 t.GotFocus += delegate { Reveal(t); };
                 if (t.App.Installed) t.ContextMenuStrip = MenuFor(t);
@@ -202,7 +239,7 @@ namespace CorbolSuite
             var m = new ContextMenuStrip();
             var open = m.Items.Add(L.T("Apri", "Open"));
             open.Font = new Font(open.Font, FontStyle.Bold);
-            open.Click += delegate { OpenApp(t); };
+            open.Click += delegate { OpenApp(t.App); };
             m.Items.Add(L.T("Mostra nella cartella", "Show in folder")).Click += delegate
             {
                 try { Process.Start("explorer.exe", "/select,\"" + t.App.Exe + "\"").Dispose(); } catch (Exception ex) { ShowError(ex.Message); }
@@ -213,9 +250,8 @@ namespace CorbolSuite
         }
 
         // In un thread a parte: un'app bloccata non deve bloccare questa finestra
-        void OpenApp(Tile t)
+        public void OpenApp(AppInfo app)
         {
-            var app = t.App;
             if (!opening.Add(app.Name)) return;
             if (errorShown) ShowCount();
             new Thread(delegate ()
@@ -238,12 +274,13 @@ namespace CorbolSuite
             sub.ForeColor = theme.Error;
             sub.Text = msg;
             tips.SetToolTip(sub, msg);
+            if (!Visible && HiddenError != null) HiddenError(msg);
         }
 
         // Quali app sono aperte: l'elenco dei processi si legge fuori dal thread della finestra
         void CheckRunning()
         {
-            if (checking || WindowState == FormWindowState.Minimized) return;
+            if (checking || !Visible || WindowState == FormWindowState.Minimized) return;
             checking = true;
             ThreadPool.QueueUserWorkItem(delegate
             {

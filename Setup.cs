@@ -98,8 +98,13 @@ namespace CorbolSuite.Setup
             int session = Process.GetCurrentProcess().SessionId;
             Func<Process[]> mine = () => Process.GetProcessesByName("CorbolSuite").Where(p => p.SessionId == session).ToArray();
             if (mine().Length == 0) return;
-            foreach (var p in mine())
-                try { p.CloseMainWindow(); } catch { }
+            // La X nasconde soltanto la finestra: per uscire c'è questo evento (stesso nome in CorbolSuite.cs)
+            EventWaitHandle exit;
+            if (EventWaitHandle.TryOpenExisting(@"Local\CorbolSuite.Exit", out exit))
+                using (exit) exit.Set();
+            else
+                foreach (var p in mine())   // versioni senza icona vicino all'orologio
+                    try { p.CloseMainWindow(); } catch { }
             var until = DateTime.Now.AddSeconds(8);
             while (mine().Length > 0 && DateTime.Now < until) Thread.Sleep(200);
             foreach (var p in mine())
@@ -165,6 +170,7 @@ namespace CorbolSuite.Setup
             foreach (var f in new[] { StartMenuLnk, DesktopLnk })
                 try { if (File.Exists(f)) File.Delete(f); } catch { }
             try { Registry.CurrentUser.DeleteSubKeyTree(UninstKey, false); } catch { }
+            try { using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true)) if (k != null) k.DeleteValue("CorbolSuite", false); } catch { }
             foreach (var d in new[]
             {
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CorbolSuite")   // impostazioni

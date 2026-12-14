@@ -67,6 +67,7 @@ namespace CorbolSuite
 
             Activation();
             Buttons();
+            TrayTests();
             StoreTests(args.Contains("/rete"));
 
             if (args.Length > 0 && args[0] != "/rete")
@@ -247,6 +248,38 @@ namespace CorbolSuite
                 }
             }
             finally { Store.GetFile = oldFile; Store.Run = oldRun; Store.Running = oldRunning; }
+        }
+
+        // La X nasconde, Esci chiude davvero; il menu dell'icona elenca solo le app installate
+        static void TrayTests()
+        {
+            Func<List<AppInfo>> scan = () => new[] { "CorbolPad", "CorbolImg" }.Select(n => new AppInfo { Link = Corbol.Link.Find(n), Exe = n == "CorbolPad" ? "C:\\finta\\CorbolPad.exe" : null, Version = "" }).ToList();
+            foreach (bool shown in new[] { true, false })
+            {
+                var f = new MainForm(scan, true) { HideOnClose = true, StartPosition = FormStartPosition.Manual, Location = new Point(-5000, -5000), ShowInTaskbar = false };
+                int hidden = 0, closed = 0;
+                f.HiddenToTray += delegate { hidden++; };
+                f.FormClosed += delegate { closed++; };
+                var h = f.Handle;
+                if (shown)
+                {
+                    f.Show();
+                    f.Close();
+                    Check("la X nasconde la finestra", hidden == 1 && closed == 0 && !f.Visible && !f.IsDisposed);
+                    f.ComeToFront();
+                    Check("la finestra si riapre", f.Visible);
+                }
+                using (var tray = new Tray(f))
+                using (var m = new ContextMenuStrip())
+                {
+                    tray.Fill(m);
+                    tray.Fill(m);
+                    Check("menu dell'icona", m.Items.Cast<ToolStripItem>().Where(i => !(i is ToolStripSeparator)).Select(i => i.Text)
+                        .SequenceEqual(new[] { "Apri CorbolSuite", "CorbolPad", "Avvia con Windows", "Esci" }));
+                    m.Items[m.Items.Count - 1].PerformClick();
+                }
+                Check("Esci chiude, finestra " + (shown ? "aperta" : "mai mostrata"), closed == 1 && f.IsDisposed);
+            }
         }
 
         static void Wait(Func<bool> done)

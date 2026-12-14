@@ -6,6 +6,7 @@ Una finestra con tutte le app Corbol: mostra quelle installate sul PC, le apre c
 - **Frecce** o **Tab**: si spostano tra le app
 - **Installa** e **Aggiorna**: scaricano l'app dalla sua pagina su GitHub, controllano lo SHA-256 e la installano; **Aggiorna tutto** le fa tutte
 - **Tasto destro**: mostra l'app nella sua cartella, la reinstalla o la rimuove
+- **Icona vicino all'orologio**: un clic apre la finestra, il tasto destro elenca le app. La X nasconde la finestra; per uscire si usa **Esci** dal menu, dove si può anche attivare **Avvia con Windows**
 - **F5**: rilegge le app e cerca aggiornamenti
 
 Un'app aperta non si aggiorna e non si rimuove: va chiusa prima, per non perdere il lavoro. Fanno eccezione i widget CorbolIp e CorbolSys, che si riaprono da soli.
