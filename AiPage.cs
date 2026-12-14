@@ -458,8 +458,7 @@ namespace CorbolSuite
             aiButton.Click += delegate { ShowAiSettings(); };
             tips.SetToolTip(aiButton, L.T("Servizio, chiavi e dati personali dell'assistente per tutte le app Corbol",
                                           "Assistant service, keys and personal data for all the Corbol apps"));
-            EventHandler place = delegate { aiButton.Left = main.Left - S(8) - aiButton.Width; };
-            main.LocationChanged += place;
+            EventHandler place = delegate { LayoutHead(); };
             main.SizeChanged += place;
             aiButton.SizeChanged += place;
             head.Controls.Add(aiButton);

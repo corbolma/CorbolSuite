@@ -115,7 +115,7 @@ namespace CorbolSuite
             main.Top = S(16);
             main.Click += delegate { MainClicked(); };
             AddAiButton();   // AiPage.cs
-            head.Resize += delegate { sub.Width = head.ClientSize.Width - sub.Left - S(20); };
+            head.Resize += delegate { sub.Width = head.ClientSize.Width - sub.Left - S(20); LayoutHead(); };
             head.Controls.Add(main);
             head.Controls.Add(title);
             head.Controls.Add(sub);
@@ -137,6 +137,21 @@ namespace CorbolSuite
         }
 
         int S(int v) { return (int)Math.Round(v * scale); }
+
+        // Pulsanti in alto a destra, accanto al titolo; se la finestra è stretta e coprirebbero il titolo
+        // vanno su una riga sotto il conteggio delle app e l'intestazione si allunga
+        void LayoutHead()
+        {
+            int right = head.ClientSize.Width - S(20);
+            int width = aiButton.Width + S(8) + main.Width;
+            bool below = right - width < title.Right + S(16);
+            int top = below ? sub.Bottom + S(8) : S(16);
+            int left = below ? Math.Max(S(20), right - width) : right - width;
+            aiButton.Location = new Point(left, top);
+            main.Location = new Point(aiButton.Right + S(8), top);
+            int h = below ? main.Bottom + S(12) : S(84);
+            if (head.Height != h) head.Height = h;
+        }
 
         // Riga in fondo: «CorbolSuite X.Y.Z · © 2026 Mauro Corboli · Licenza MIT · GitHub»
         void BuildFoot()

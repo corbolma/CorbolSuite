@@ -99,7 +99,7 @@ namespace CorbolSuite
                 : n > 0 ? L.F("Aggiorna tutto ({0})", "Update all ({0})", n)
                 : L.T("Cerca aggiornamenti", "Check for updates");
             main.Enabled = !checkingStore && (n == 0 || !Updates().All(busy.ContainsKey));
-            main.Left = head.ClientSize.Width - S(20) - main.Width;
+            LayoutHead();
             if (!errorShown) ShowCount();
         }
 
