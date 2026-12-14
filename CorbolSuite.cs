@@ -82,6 +82,8 @@ namespace CorbolSuite
         readonly Label title = new Label { AutoSize = true, UseMnemonic = false };
         readonly Label sub = new Label { AutoEllipsis = true, UseMnemonic = false };
         readonly Label other = new Label { AutoSize = true, UseMnemonic = false };
+        readonly Panel foot = new Panel { Dock = DockStyle.Bottom };   // versione, autore, licenza, GitHub (come «Informazioni su» delle altre app)
+        readonly LinkLabel about = new LinkLabel { AutoSize = true, UseMnemonic = false, LinkBehavior = LinkBehavior.HoverUnderline };
         readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 2000 };
         readonly ToolTip tips = new ToolTip();
         readonly HashSet<string> opening = new HashSet<string>();
@@ -119,8 +121,10 @@ namespace CorbolSuite
             head.Controls.Add(sub);
             other.Text = L.T("Da installare", "Available to install");
             other.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
+            BuildFoot();
             Controls.Add(grid);
             Controls.Add(head);
+            Controls.Add(foot);
             grid.Resize += delegate { Arrange(); };
             bar.ValueChanged += delegate { Place(); };
 
@@ -133,6 +137,33 @@ namespace CorbolSuite
         }
 
         int S(int v) { return (int)Math.Round(v * scale); }
+
+        // Riga in fondo: «CorbolSuite X.Y.Z · © 2026 Mauro Corboli · Licenza MIT · GitHub»
+        void BuildFoot()
+        {
+            string pre = "CorbolSuite " + AppVersion.Text + "  ·  © 2026 " + AppVersion.Author + "  ·  ";
+            string lic = L.T("Licenza MIT", "MIT License");
+            about.Text = pre + lic + "  ·  GitHub";
+            about.Links.Clear();
+            about.Links.Add(pre.Length, lic.Length, AppVersion.RepoUrl + "/blob/main/LICENSE");
+            about.Links.Add(pre.Length + lic.Length + 5, 6, AppVersion.RepoUrl);
+            about.LinkClicked += (s, e) =>
+            {
+                try { Process.Start(new ProcessStartInfo((string)e.Link.LinkData) { UseShellExecute = true }).Dispose(); } catch { }
+            };
+            about.TabStop = false;   // le frecce e Tab restano per le app
+            foot.Height = S(30);
+            about.Location = new Point(S(20), S(7));
+            foot.Controls.Add(about);
+            // Finestra stretta: la riga va a capo invece di essere tagliata
+            foot.Resize += delegate
+            {
+                about.MaximumSize = new Size(Math.Max(S(100), foot.ClientSize.Width - S(40)), 0);
+                int h = about.Bottom + S(7);
+                if (foot.Height != h) foot.Height = h;
+            };
+            foot.Paint += (s, e) => { using (var p = new Pen(theme.Border)) e.Graphics.DrawLine(p, 0, 0, foot.Width, 0); };
+        }
 
         protected override void OnActivated(EventArgs e)
         {
@@ -405,7 +436,10 @@ namespace CorbolSuite
 
         void ApplyTheme()
         {
-            BackColor = head.BackColor = grid.BackColor = theme.Back;
+            BackColor = head.BackColor = grid.BackColor = foot.BackColor = theme.Back;
+            about.ForeColor = theme.Dim;
+            about.LinkColor = about.ActiveLinkColor = about.VisitedLinkColor = theme.Accent;
+            foot.Invalidate();
             title.ForeColor = main.ForeColor = theme.Text;
             main.BackColor = theme.Card;
             main.FlatAppearance.BorderColor = theme.Border;
