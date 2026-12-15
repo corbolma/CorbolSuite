@@ -12,7 +12,7 @@ No Visual Studio or .NET SDK needed: the C# compiler of .NET Framework 4.x inclu
 | `Apps.cs` | the installed apps: where they are, which version, whether they are open |
 | `Store.cs`, `MainForm.Store.cs` | latest versions on GitHub, downloads checked with SHA-256, install, update, remove |
 | `Tray.cs` | icon next to the clock and start with Windows |
-| `AiPage.cs` | "AI assistant" page with the shared settings |
+| `AiPage.cs`, `CorbolAiForm.cs` | "AI assistant" window with the shared settings (the second is the same in all Corbol apps) |
 | `CorbolAi.cs` | AI engine shared by all Corbol apps (**shared file**, keep it identical) |
 | `CorbolLink.cs` | link between the Corbol apps and their list (**shared file**, keep it identical) |
 | `Setup.cs` | the installer, which holds `CorbolSuite.exe` as a resource |

@@ -12,7 +12,7 @@ Non serve Visual Studio né l'SDK .NET: si usa il compilatore C# di .NET Framewo
 | `Apps.cs` | le app installate: dove sono, che versione hanno, se sono aperte |
 | `Store.cs`, `MainForm.Store.cs` | ultime versioni su GitHub, download con controllo SHA-256, installa, aggiorna, rimuovi |
 | `Tray.cs` | icona vicino all'orologio e avvio con Windows |
-| `AiPage.cs` | pagina «Assistente IA» con le impostazioni comuni |
+| `AiPage.cs`, `CorbolAiForm.cs` | finestra «Assistente IA» con le impostazioni comuni (il secondo è uguale in tutte le app Corbol) |
 | `CorbolAi.cs` | motore IA comune a tutte le app Corbol (**file condiviso**, va tenuto identico) |
 | `CorbolLink.cs` | collegamento tra le app Corbol e loro elenco (**file condiviso**, va tenuto identico) |
 | `Setup.cs` | l'installer, che contiene `CorbolSuite.exe` come risorsa |
