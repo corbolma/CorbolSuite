@@ -32,3 +32,8 @@ Below is the list of installed apps that have the assistant, each with its own b
 - unticked: **uses its own settings**
 
 A box can only be changed while the app is **closed**; while it is open, change it from its settings. CorbolSup set up by IT support with `CorbolSup.ini` always uses its own.
+
+## Memory (all Corbol apps)
+*Since 0.4.1.* In the assistant settings the box **Remember the answers and reuse them without asking the AI again** turns the memory on or off. There is one switch for all the apps and services, and it is on at first.
+
+For now only **CorbolPrompt**'s Lisp tab uses it, with `(know "question")`: CorbolSuite neither saves nor reuses answers. The answers stay on this PC, in readable files (`%LOCALAPPDATA%\Corbol\brain`); recognized passwords and keys are not saved. Turning it off deletes nothing. See [the memory](https://github.com/corbolma/CorbolPrompt/wiki/Lisp-guide#the-memory) in CorbolPrompt's wiki.

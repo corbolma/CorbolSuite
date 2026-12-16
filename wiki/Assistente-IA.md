@@ -32,3 +32,8 @@ Sotto c'è l'elenco delle app installate che hanno l'assistente, ognuna con la s
 - tolta: **usa le sue impostazioni**
 
 Una casella si cambia solo con l'app **chiusa**; con l'app aperta si cambia dalle sue impostazioni. CorbolSup configurata dall'assistenza con `CorbolSup.ini` usa sempre le sue.
+
+## Memoria (tutte le app Corbol)
+*Dalla 0.4.1.* Nelle impostazioni dell'assistente la casella **Ricorda le risposte e riusale senza richiederle all'IA** accende o spegne la memoria. È una sola per tutte le app e tutti i servizi, ed è accesa all'inizio.
+
+Per ora la usa soltanto la scheda Lisp di **CorbolPrompt**, con `(know "domanda")`: CorbolSuite non salva e non riusa risposte. Le risposte restano su questo PC, in file leggibili (`%LOCALAPPDATA%\Corbol\brain`); password e chiavi riconosciute non si salvano. Spegnerla non cancella niente. Vedi [la memoria](https://github.com/corbolma/CorbolPrompt/wiki/Lisp#la-memoria) nella wiki di CorbolPrompt.
