@@ -167,13 +167,13 @@ namespace CorbolSuite
             head.Controls.Add(aiButton);
         }
 
-        void ThemeAiButton()
+        void ThemeLike(Button b)   // come «Aggiorna tutto»
         {
-            aiButton.ForeColor = main.ForeColor;
-            aiButton.BackColor = main.BackColor;
-            aiButton.FlatAppearance.BorderColor = main.FlatAppearance.BorderColor;
-            aiButton.FlatAppearance.MouseOverBackColor = main.FlatAppearance.MouseOverBackColor;
-            aiButton.FlatAppearance.MouseDownBackColor = main.FlatAppearance.MouseDownBackColor;
+            b.ForeColor = main.ForeColor;
+            b.BackColor = main.BackColor;
+            b.FlatAppearance.BorderColor = main.FlatAppearance.BorderColor;
+            b.FlatAppearance.MouseOverBackColor = main.FlatAppearance.MouseOverBackColor;
+            b.FlatAppearance.MouseDownBackColor = main.FlatAppearance.MouseDownBackColor;
         }
 
         // Anche dal menu dell'icona vicino all'orologio

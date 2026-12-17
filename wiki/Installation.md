@@ -13,7 +13,7 @@ The installer only holds CorbolSuite: at the end CorbolSuite starts, **downloads
 CorbolSuite installs **for your user only**, without administrator rights, in `%LOCALAPPDATA%\Programs\CorbolSuite`, with a Start menu shortcut and an entry in *Settings → Apps*. The apps also go to `%LOCALAPPDATA%\Programs`, each in its own folder.
 
 ## Update
-CorbolSuite looks for updates of the apps and of itself (also with **F5**). With **Update all** it updates itself last, because its installer closes the window.
+CorbolSuite looks for updates of the apps and of itself (by itself when you return to the window, at most once an hour, or with **Check for updates** / **F5**). With **Update all** it updates itself last, because its installer closes the window.
 
 You can also download the new installer and run it: it recognizes the installed version and updates it.
 

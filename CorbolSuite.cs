@@ -114,8 +114,13 @@ namespace CorbolSuite
             main.Padding = new Padding(S(6), S(2), S(6), S(2));
             main.Top = S(16);
             main.Click += delegate { MainClicked(); };
+            check.Padding = main.Padding;
+            check.Click += delegate { CheckAgain(); };
+            check.SizeChanged += delegate { LayoutHead(); };
+            tips.SetToolTip(check, L.T("Chiede a GitHub le ultime versioni di tutte le app (F5)", "Asks GitHub for the latest version of every app (F5)"));
             AddAiButton();   // AiPage.cs
             head.Resize += delegate { sub.Width = head.ClientSize.Width - sub.Left - S(20); LayoutHead(); };
+            head.Controls.Add(check);
             head.Controls.Add(main);
             head.Controls.Add(title);
             head.Controls.Add(sub);
@@ -139,17 +144,21 @@ namespace CorbolSuite
         int S(int v) { return (int)Math.Round(v * scale); }
 
         // Pulsanti in alto a destra, accanto al titolo; se la finestra è stretta e coprirebbero il titolo
-        // vanno su una riga sotto il conteggio delle app e l'intestazione si allunga
+        // vanno sotto il conteggio delle app, su una o più righe, e l'intestazione si allunga
         void LayoutHead()
         {
             int right = head.ClientSize.Width - S(20);
-            int width = aiButton.Width + S(8) + main.Width;
+            var all = mainShown ? new[] { aiButton, check, main } : new[] { aiButton, check };
+            int width = all.Sum(b => b.Width) + S(8) * (all.Length - 1);
             bool below = right - width < title.Right + S(16);
-            int top = below ? sub.Bottom + S(8) : S(16);
-            int left = below ? Math.Max(S(20), right - width) : right - width;
-            aiButton.Location = new Point(left, top);
-            main.Location = new Point(aiButton.Right + S(8), top);
-            int h = below ? main.Bottom + S(12) : S(84);
+            int top = below ? sub.Bottom + S(8) : S(16), start = below ? Math.Max(S(20), right - width) : right - width, x = start;
+            foreach (var b in all)
+            {
+                if (x > start && x + b.Width > right) { x = start; top += b.Height + S(8); }
+                b.Location = new Point(x, top);
+                x += b.Width + S(8);
+            }
+            int h = below ? top + check.Height + S(12) : S(84);
             if (head.Height != h) head.Height = h;
         }
 
@@ -186,6 +195,7 @@ namespace CorbolSuite
             if (!built || Disposing || IsDisposed) return; // a metà costruzione o già chiusa
             Reload();       // nel frattempo si può aver installato, aggiornato o tolto qualcosa
             CheckRunning();
+            CheckIfOld();
         }
 
         protected override void Dispose(bool disposing)
@@ -433,7 +443,7 @@ namespace CorbolSuite
                 if (j >= 0 && j < inst.Count) { inst[j].Focus(); }
                 return true;
             }
-            if (k == Keys.F5) { errorShown = false; Reload(); CheckRunning(); CheckStore(); return true; }
+            if (k == Keys.F5) { CheckAgain(); return true; }
             return base.ProcessCmdKey(ref msg, k);
         }
 
@@ -460,7 +470,8 @@ namespace CorbolSuite
             main.FlatAppearance.BorderColor = theme.Border;
             main.FlatAppearance.MouseOverBackColor = theme.CardHover;
             main.FlatAppearance.MouseDownBackColor = theme.CardPressed;
-            ThemeAiButton();
+            ThemeLike(aiButton);
+            ThemeLike(check);
             other.ForeColor = theme.Dim;
             sub.ForeColor = errorShown ? theme.Error : theme.Dim;
             foreach (var t in tiles) t.SetTheme(theme);

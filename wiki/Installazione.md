@@ -13,7 +13,7 @@ L'installer contiene solo CorbolSuite: alla fine CorbolSuite parte, **scarica** 
 CorbolSuite si installa **solo per il tuo utente**, senza permessi di amministratore, in `%LOCALAPPDATA%\Programs\CorbolSuite`, con il collegamento nel menu Start e la voce in *Impostazioni → App*. Anche le app vanno in `%LOCALAPPDATA%\Programs`, ognuna nella sua cartella.
 
 ## Aggiornare
-CorbolSuite cerca gli aggiornamenti delle app e di sé stessa (anche con **F5**). Con **Aggiorna tutto** si aggiorna per ultima, perché il suo installer chiude la finestra.
+CorbolSuite cerca gli aggiornamenti delle app e di sé stessa (da sola quando torni alla finestra, al massimo una volta all'ora, o con **Cerca aggiornamenti** / **F5**). Con **Aggiorna tutto** si aggiorna per ultima, perché il suo installer chiude la finestra.
 
 Si può anche scaricare il nuovo installer e avviarlo: riconosce la versione installata e la aggiorna.
 

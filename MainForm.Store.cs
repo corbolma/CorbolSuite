@@ -17,7 +17,11 @@ namespace CorbolSuite
         readonly Dictionary<string, string> busy = new Dictionary<string, string>(); // app -> cosa sta succedendo
         readonly Queue<string> queue = new Queue<string>();
         readonly Button main = new Button { FlatStyle = FlatStyle.Flat, AutoSize = true, UseMnemonic = false, Anchor = AnchorStyles.Top | AnchorStyles.Right };
-        bool working, checkingStore;
+        // Sempre presente: si può cercare di nuovo anche con aggiornamenti in attesa o in corso
+        readonly Button check = new Button { FlatStyle = FlatStyle.Flat, AutoSize = true, UseMnemonic = false, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+        DateTime lastTry;   // ultima richiesta a GitHub, riuscita o no
+        bool opened;        // la prima ricerca la fa OnShown
+        bool working, checkingStore, mainShown; // main.Visible è falso finché la finestra non è mostrata
 
         protected override void OnShown(EventArgs e)
         {
@@ -26,7 +30,8 @@ namespace CorbolSuite
             ThreadPool.QueueUserWorkItem(delegate { Store.CleanTemp(); });
             var cached = Store.LoadCache();
             if (cached != null) SetLatest(cached);
-            else CheckStore();
+            else CheckStore(false);
+            opened = true;
             foreach (var n in AppFinder.Managed.Where(m => InstallAtStart.Contains(m, StringComparer.OrdinalIgnoreCase))) Enqueue(n);
         }
 
@@ -36,11 +41,22 @@ namespace CorbolSuite
             RefreshStore();
         }
 
-        // Chiede a GitHub le ultime versioni
-        void CheckStore()
+        // CorbolSuite resta per giorni vicino all'orologio: quando si torna alla finestra cerca di nuovo, se l'ultimo
+        // controllo riuscito ha più di un'ora (LoadCache). Dopo un tentativo fallito aspetta 10 minuti.
+        void CheckIfOld()
+        {
+            if (!Online || !opened || !Visible || checkingStore) return;
+            var since = DateTime.UtcNow - lastTry;
+            if (since >= TimeSpan.Zero && since < TimeSpan.FromMinutes(10)) return;
+            if (Store.LoadCache() == null) CheckStore(true);
+        }
+
+        // Chiede a GitHub le ultime versioni. quiet: non l'ha chiesto l'utente, quindi un errore non si mostra
+        void CheckStore(bool quiet)
         {
             if (checkingStore) return;
             checkingStore = true;
+            lastTry = DateTime.UtcNow;
             RefreshStore();
             new Thread(delegate ()
             {
@@ -60,7 +76,7 @@ namespace CorbolSuite
                     checkingStore = false;
                     SetLatest(found);
                     if (err == null) Store.SaveCache(found);
-                    else ShowError(L.T("Controllo degli aggiornamenti non riuscito. ", "Could not check for updates. ") + err);
+                    else if (!quiet) ShowError(L.T("Controllo degli aggiornamenti non riuscito. ", "Could not check for updates. ") + err);
                 });
             }) { IsBackground = true }.Start();
         }
@@ -95,19 +111,28 @@ namespace CorbolSuite
                 t.SetStore(action, version, doing);
             }
             int n = Updates().Count;
-            main.Text = checkingStore ? L.T("Controllo…", "Checking…")
-                : n > 0 ? L.F("Aggiorna tutto ({0})", "Update all ({0})", n)
-                : L.T("Cerca aggiornamenti", "Check for updates");
-            main.Enabled = !checkingStore && (n == 0 || !Updates().All(busy.ContainsKey));
+            check.Text = checkingStore ? L.T("Controllo…", "Checking…") : L.T("Cerca aggiornamenti", "Check for updates");
+            check.Enabled = !checkingStore;
+            main.Visible = mainShown = n > 0;
+            if (n > 0) main.Text = L.F("Aggiorna tutto ({0})", "Update all ({0})", n);
+            main.Enabled = !Updates().All(busy.ContainsKey);
             LayoutHead();
             if (!errorShown) ShowCount();
+        }
+
+        // Pulsante «Cerca aggiornamenti» e F5
+        void CheckAgain()
+        {
+            errorShown = false;
+            Reload();
+            CheckRunning();
+            CheckStore(false);
         }
 
         void MainClicked()
         {
             errorShown = false;
             var list = Updates();
-            if (list.Count == 0) { CheckStore(); return; }
             var open = list.Where(Store.Blocked).ToList();
             foreach (var n in list.Except(open)) Enqueue(n);
             if (open.Count > 0) ShowError(Store.CloseFirst(string.Join(", ", open.ToArray())));

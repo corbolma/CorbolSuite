@@ -68,6 +68,7 @@ namespace CorbolSuite
 
             Activation();
             Buttons();
+            Reopen();
             TrayTests();
             AiPageTests();
             StoreTests(args.Contains("/rete"));
@@ -217,13 +218,14 @@ namespace CorbolSuite
         // Preme i pulsanti della finestra, con download e installer finti
         static void Buttons()
         {
-            var oldFile = Store.GetFile; var oldRun = Store.Run; var oldRunning = Store.Running;
+            var oldFile = Store.GetFile; var oldRun = Store.Run; var oldRunning = Store.Running; var oldText = Store.GetText; var oldCache = Store.CacheFile;
             var open = new HashSet<string> { "corbolpad" };
             var ran = new List<string>();
             var body = new byte[] { 7 };
             try
             {
                 Store.Running = () => open;
+                Store.CacheFile = Path.Combine(Path.GetTempPath(), "corbolsuite-test-" + Guid.NewGuid().ToString("N") + ".txt");
                 Store.GetFile = (u, f, p) => File.WriteAllBytes(f, body);
                 Store.Run = (exe, a) => { string n = Path.GetFileName(exe).Split('-')[0]; lock (ran) ran.Add(n); return n == "CorbolImg" ? 2 : 0; };
                 var names = new[] { "CorbolImg", "CorbolMusic", "CorbolPad", "CorbolSys" };
@@ -238,7 +240,15 @@ namespace CorbolSuite
                         Url = "https://github.com/corbolma/" + n + "/releases/download/v2.0.0/" + n + "-Setup-2.0.0.exe" }));
                     Func<string, Button> button = s => All(f).OfType<Button>().FirstOrDefault(b => b.Visible && b.Text == s);
                     Check("aggiorna tutto: 3", button("Aggiorna tutto (3)") != null);
+                    Check("con aggiornamenti in attesa si può cercare ancora", button("Cerca aggiornamenti") != null && button("Cerca aggiornamenti").Enabled);
+                    Store.GetText = u => { string n = u.Split('/')[5]; return "{\"tag_name\":\"v" + (n == "CorbolSys" || n == "CorbolSuite" ? "0.0.1" : "3.0.0") + "\",\"body\":\"SHA-256: " + Sha(body) +
+                        "\",\"assets\":[{\"browser_download_url\":\"https://github.com/corbolma/" + n + "/releases/download/v3.0.0/" + n + "-Setup-3.0.0.exe\"}]}"; };
+                    button("Cerca aggiornamenti").PerformClick();
+                    Check("mentre cerca, Aggiorna tutto resta", button("Controllo…") != null && !button("Controllo…").Enabled && button("Aggiorna tutto (3)") != null);
+                    Wait(() => button("Cerca aggiornamenti") != null);
+                    Check("trova la versione uscita nel frattempo", All(f).OfType<Tile>().Any(t => t.AccessibleName.Contains("1.0.0 → 3.0.0")));
                     button("Aggiorna tutto (3)").PerformClick();
+                    Check("si può cercare anche mentre installa", button("Cerca aggiornamenti").Enabled);
                     Func<string> sub = () => string.Join(" / ", All(f).OfType<Label>().Select(l => l.Text).ToArray());
                     Check("dice di chiudere quella aperta: " + sub(), sub().Contains("Chiudi prima CorbolPad"));
                     Wait(() => ran.Count >= 2);
@@ -252,7 +262,61 @@ namespace CorbolSuite
                     Check("installa quella che manca", ran.SequenceEqual(new[] { "CorbolSys" }));
                 }
             }
-            finally { Store.GetFile = oldFile; Store.Run = oldRun; Store.Running = oldRunning; }
+            finally { Store.GetFile = oldFile; Store.Run = oldRun; Store.Running = oldRunning; Store.GetText = oldText; try { File.Delete(Store.CacheFile); } catch (Exception) { } Store.CacheFile = oldCache; }
+        }
+
+        // Tornando alla finestra cerca di nuovo solo se l'ultimo controllo è vecchio
+        static void Reopen()
+        {
+            var oldText = Store.GetText; var oldCache = Store.CacheFile;
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var activated = typeof(MainForm).GetMethod("OnActivated", flags);
+            var lastTry = typeof(MainForm).GetField("lastTry", flags);
+            int asked = 0; bool offline = false; string version = "1.0.0";
+            try
+            {
+                Store.CacheFile = Path.Combine(Path.GetTempPath(), "corbolsuite-test-" + Guid.NewGuid().ToString("N") + ".txt");
+                Store.GetText = u =>
+                {
+                    System.Threading.Interlocked.Increment(ref asked);
+                    if (offline) throw new StoreException("senza rete");
+                    string n = u.Split('/')[5], v = n == "CorbolPad" ? version : "0.0.1";
+                    return "{\"tag_name\":\"v" + v + "\",\"body\":\"SHA-256: " + new string('a', 64) + "\",\"assets\":[{\"browser_download_url\":\"https://github.com/corbolma/" + n + "/releases/download/v" + v + "/" + n + "-Setup-" + v + ".exe\"}]}";
+                };
+                Func<List<AppInfo>> scan = () => new[] { new AppInfo { Link = Corbol.Link.Find("CorbolPad"), Exe = "C:\\finta\\CorbolPad.exe", Version = "1.0.0" } }.ToList();
+                using (var f = new MainForm(scan, true) { Online = true, HideOnClose = true, StartPosition = FormStartPosition.Manual, Location = new Point(-5000, -5000), ShowInTaskbar = false })
+                {
+                    Func<string, bool> has = s => All(f).OfType<Button>().Any(b => b.Visible && b.Text == s);
+                    Func<string> sub = () => string.Join(" / ", All(f).OfType<Label>().Select(l => l.Text).ToArray());
+                    Action back = () => { activated.Invoke(f, new object[] { EventArgs.Empty }); Application.DoEvents(); };
+                    Action old = () =>
+                    {
+                        var lines = File.ReadAllLines(Store.CacheFile); lines[0] = DateTime.UtcNow.AddHours(-2).ToString("o"); File.WriteAllLines(Store.CacheFile, lines);
+                        lastTry.SetValue(f, DateTime.UtcNow.AddHours(-2));
+                    };
+                    int all = AppFinder.Managed.Length + 1;
+                    f.Show();
+                    Wait(() => asked == all && has("Cerca aggiornamenti"));
+                    Check("all'apertura cerca una volta: " + asked, asked == all);
+                    back();
+                    Check("tornando subito non cerca", asked == all && has("Cerca aggiornamenti"));
+                    version = "2.0.0"; old();
+                    f.Close(); Application.DoEvents();
+                    Check("nascosta non cerca", asked == all);
+                    f.ComeToFront(); back();
+                    Wait(() => has("Aggiorna tutto (1)"));
+                    Check("riaperta dopo due ore trova la versione nuova: " + asked, asked == 2 * all && has("Aggiorna tutto (1)"));
+                    offline = true; old(); back();
+                    Wait(() => has("Cerca aggiornamenti"));
+                    Check("senza rete non mostra errori e tiene quello che sapeva: " + sub(), asked == 2 * all + 1 && !sub().Contains("non riuscito") && has("Aggiorna tutto (1)"));
+                    back();
+                    Check("dopo un tentativo fallito non insiste", asked == 2 * all + 1);
+                    All(f).OfType<Button>().First(b => b.Text == "Cerca aggiornamenti").PerformClick();
+                    Wait(() => has("Cerca aggiornamenti"));
+                    Check("col pulsante l'errore si vede", asked == 2 * all + 2 && sub().Contains("non riuscito"));
+                }
+            }
+            finally { Store.GetText = oldText; try { File.Delete(Store.CacheFile); } catch (Exception) { } Store.CacheFile = oldCache; }
         }
 
         // La X nasconde, Esci chiude davvero; il menu dell'icona elenca solo le app installate
@@ -374,6 +438,9 @@ namespace CorbolSuite
                 if (fake) f.SetLatest(AppFinder.Managed.Select(n => new Release { Name = n, Version = n == "CorbolSys" ? "1.8.1" : "9.10.11" }));
                 f.SetRunning(AppFinder.RunningNames());
                 Application.DoEvents();
+                var heads = All(f).OfType<Button>().Where(b => b.Visible && !(b.Parent is Tile)).ToList();
+                Check(file + " " + w + ": i pulsanti in alto stanno nella finestra e non si coprono", heads.All(b => b.Left >= 0 && b.Right <= b.Parent.ClientSize.Width && b.Bottom <= b.Parent.ClientSize.Height)
+                    && heads.All(a => heads.All(b => a == b || !a.Bounds.IntersectsWith(b.Bounds))));
                 var tiles = All(f).OfType<Tile>().ToList();
                 var bar = All(f).OfType<VScrollBar>().Single();
                 int room = bar.Parent.ClientSize.Width - (bar.Visible ? bar.Width : 0);

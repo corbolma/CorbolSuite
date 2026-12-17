@@ -15,6 +15,7 @@ Each app is a **tile** with icon, name, description and version. Installed apps 
 ## Install, update, remove
 - **Install**: downloads the installer from the app's GitHub page, checks that its SHA-256 matches the one published in the release notes and runs it silently.
 - **Update**: the same, for an app with a new version. **Update all** does them all, CorbolSuite last.
+- **Check for updates** (or **F5**): asks GitHub again for the latest versions. You can always use it, even with other updates waiting or while an app is being installed. CorbolSuite also checks by itself, when you return to the window and the last check is more than an hour old.
 - **Right-click** an app: **Show in folder**, **Reinstall**, **Remove…**.
 
 An **open** app is not updated or removed: close it first, so no work is lost. The exceptions are the apps next to the clock with no documents, **CorbolIp**, **CorbolSys** and **CorbolSup**: their installer closes and reopens them by itself.
